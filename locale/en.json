@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "title": "Aside window",
+    "description": "Selecting text in a conversation adds an Ask aside button to the floating action bar. It opens an independent, temporary session in the right Sidebar and puts the selected excerpt into that session's composer as a quote. The aside runs beside the main conversation - keep asking, send and stop - but inherits none of the main conversation's context. It never appears in the left Sidebar: closing its tab archives this temporary session, stopping any running turn. Restart the host once after installing so the new client plugin is loaded."
+  },
+  "action": {
+    "askAside": "Ask aside",
+    "askAsideAria": "Open the selected text in a new conversation in the right Sidebar"
+  },
+  "tab": {
+    "title": "Aside",
+    "opening": "Starting the aside conversation…",
+    "notFound": "This aside conversation no longer exists"
+  }
+}
