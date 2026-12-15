@@ -407,7 +407,7 @@ window.__ModuleLoader__.load({
         ensureStyle('aside-window-tab', TAB_CSS)
         // 一行启动痕迹：排查“按钮没出现”时，Console 里能立刻区分“没激活”和“激活了但没挂上”；
         // 版本号用于确认页面跑的是不是刚改过的那份客户端脚本。
-        console.info('[aside-window] client plugin active v1.2.2')
+        console.info('[aside-window] client plugin active v1.3.0')
 
         /**
          * 旁问会话在左栏的隐藏名单与承载它的样式表。
@@ -628,35 +628,67 @@ window.__ModuleLoader__.load({
         }), 'aside-window: tab type')
 
         /**
-         * 把选中文本作为「引用块」写进旁问会话的草稿。
+         * 拼出写进旁问草稿的「旁问来源」说明。
          *
-         * 走宿主的 `insertQuote`，和主对话里点「引用文本」得到的是同一种原子引用节点
-         * （composer 里渲染成同一个引用样式），而不是把 `> ...` 当普通 Markdown 文本塞进去。
-         * 编辑器或会话还没就绪时短暂重试。
+         * 让旁问里的模型知道它是从哪个会话开的（只给会话 id 和标题，不继承主对话上下文）；
+         * 需要了解来源会话时，模型可以按这个 id 去读会话日志。
          */
-        const carrySelection = (reference: SessionReference, text: string | undefined): void => {
-          if (typeof text !== 'string' || text.trim() === '') return
+        const buildSourceLine = (sourceSessionId: SessionId | undefined, sourceTitle: string | undefined): string | undefined => {
+          if (sourceSessionId === undefined) return undefined
+          const title = sourceTitle?.trim()
+          const label = title !== undefined && title !== '' ? `「${title}」` : ''
+          return `[旁问来源] 来源会话${label} id: ${sourceSessionId}。本旁问未继承该会话的上下文；需要了解该会话内容时，可在 DSH 的 sessions 目录（默认 ~/.dsh/sessions）下按该 id 找到并读取会话日志（session.v4.jsonl.zstd）。`
+        }
+
+        /**
+         * 把旁问来源说明和选中文本写进旁问会话的草稿。
+         *
+         * 来源说明是普通文本；选中文本走宿主的 `insertQuote`，和主对话里点「引用文本」得到的是
+         * 同一种原子引用节点（composer 里渲染成同一个引用样式）。编辑器或会话还没就绪时短暂重试。
+         */
+        const seedAsideDraft = (
+          reference: SessionReference,
+          sourceLine: string | undefined,
+          text: string | undefined,
+        ): void => {
+          const needsText = typeof text === 'string' && text.trim() !== ''
+          let sourceDone = sourceLine === undefined || sourceLine === ''
+          let quoteInserted = false
+          if (sourceDone && !needsText) return
           let attempts = 0
           const schedule = (): void => {
             if (attempts >= SEED_ATTEMPTS) return
             setTimeout(attempt, SEED_INTERVAL_MS)
           }
           const attempt = (): void => {
+            if (sourceDone && (!needsText || quoteInserted)) return
             attempts += 1
             try {
               const scoped = reference.binding.ctx.get('conversation') as ConversationScope | undefined
               if (scoped === undefined) { schedule(); return }
-              const input = scoped.input.for(reference.binding.ctx)
-              if (typeof input.insertQuote === 'function') {
-                if (!input.insertQuote(text)) schedule()
-                return
+              if (!sourceDone && sourceLine !== undefined) {
+                const result = scoped.input.requestDraftInitialization(reference.binding, {
+                  prompt: sourceLine,
+                  whenDraftExists: 'append',
+                })
+                if (result === 'blocked') { schedule(); return }
+                sourceDone = true
               }
-              // 兜底：宿主没有 insertQuote 时退回 Markdown 引用文本。
-              const result = scoped.input.requestDraftInitialization(reference.binding, {
-                prompt: asQuote(text),
-                whenDraftExists: 'append',
-              })
-              if (result === 'blocked') schedule()
+              if (needsText && text !== undefined && !quoteInserted) {
+                const input = scoped.input.for(reference.binding.ctx)
+                if (typeof input.insertQuote === 'function') {
+                  if (!input.insertQuote(text)) { schedule(); return }
+                  quoteInserted = true
+                } else {
+                  // 兜底：宿主没有 insertQuote 时退回 Markdown 引用文本。
+                  const result = scoped.input.requestDraftInitialization(reference.binding, {
+                    prompt: asQuote(text),
+                    whenDraftExists: 'append',
+                  })
+                  if (result === 'blocked') { schedule(); return }
+                  quoteInserted = true
+                }
+              }
             } catch (error) {
               console.warn('[aside-window] could not seed the aside draft:', error)
             }
@@ -668,8 +700,14 @@ window.__ModuleLoader__.load({
          * 打开一次旁问：新建独立会话 -> 记进左栏隐藏名单 -> 在右栏打开 tab -> 把选区写进该会话草稿。
          * 创建失败只记录原因；tab 打不开时立即归档新会话，不留孤儿会话。
          */
-        const openAside = async (text?: string): Promise<void> => {
+        const openAside = async (text?: string, sourceSessionId?: SessionId): Promise<void> => {
           const workspaceId = currentWorkspaceId()
+          const sourceId = sourceSessionId ?? Object.values(ctx.sessions.list.getSnapshot().byId)
+            .find(row => (row?.retainedBy?.mainView ?? 0) > 0)?.id
+          const sourceTitle = sourceId === undefined
+            ? undefined
+            : ctx.sessions.list.getSnapshot().byId[sourceId]?.title
+          const sourceLine = buildSourceLine(sourceId, sourceTitle)
           let sessionId: SessionId
           try {
             sessionId = await ctx.sessions.create(workspaceId === undefined ? {} : { workspaceId })
@@ -700,7 +738,7 @@ window.__ModuleLoader__.load({
           } catch (error) {
             console.warn('[aside-window] the aside session did not open:', error)
           }
-          carrySelection(reference, text)
+          seedAsideDraft(reference, sourceLine, text)
         }
 
         const hooks: { t: Translate } = { t }
@@ -710,12 +748,12 @@ window.__ModuleLoader__.load({
           name: 'conversation.chat.selection-actions',
           id: ACTION_ID,
           order: 10,
-        }, (props: SelectionActionOwnerProps) => h(AsideSelectionAction, {
+        }, (props: SelectionActionOwnerProps & { readonly sessionId?: SessionId }) => h(AsideSelectionAction, {
           t,
           readText: props.readText,
           clearSelection: props.clearSelection,
           dismiss: props.dismiss,
-          openAside: (text: string) => { void openAside(text) },
+          openAside: (text: string) => { void openAside(text, props.sessionId) },
         })))
 
         // 页头入口：不依赖选区浮层，选不到文字时也能开旁问。
@@ -723,9 +761,9 @@ window.__ModuleLoader__.load({
           name: 'conversation.session.header.actions',
           id: 'aside-window-header',
           order: 15,
-        }, () => h(AskAsideHeaderButton, {
+        }, (props: { readonly sessionId?: SessionId }) => h(AskAsideHeaderButton, {
           t,
-          openAside: () => { void openAside(undefined) },
+          openAside: () => { void openAside(undefined, props.sessionId) },
         })))
 
         // tab 正文：外框 + 内嵌会话容器。

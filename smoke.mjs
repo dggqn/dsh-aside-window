@@ -98,8 +98,11 @@ function makeCtx() {
     sessions: {
       list: {
         getSnapshot: () => ({
-          byId: { [sessionId]: { id: sessionId, blank: true, title: undefined, retainedBy: {} } },
-          ids: [sessionId],
+          byId: {
+            'session-0': { id: 'session-0', blank: false, title: '主对话会话', retainedBy: { mainView: 1 } },
+            [sessionId]: { id: sessionId, blank: true, title: undefined, retainedBy: {} },
+          },
+          ids: ['session-0', sessionId],
           phase: 'ready',
         }),
         subscribe: () => () => {},
@@ -242,6 +245,7 @@ if (moduleExports !== undefined) {
     try {
       // 注册的是包装组件：外层收槽位给的选区回调，内层是「在侧边询问」按钮。
       const wrapper = actionRegistration.component({
+        sessionId: 'session-0',
         readText: () => '选中的一段文字',
         clearSelection: () => {},
         dismiss: () => { dismissed = true },
@@ -270,6 +274,12 @@ if (moduleExports !== undefined) {
       const quoted = stats.quoteNodes[0]
       if (quoted === '选中的一段文字') pass(`选中的文字以引用节点写入旁问草稿（insertQuote）：${JSON.stringify(quoted)}`)
       else fail(`没有用 insertQuote 写入引用节点：${JSON.stringify(stats.quoteNodes)}`)
+      const sourceDraft = stats.drafts.find((entry) => typeof entry?.prompt === 'string' && entry.prompt.includes('session-0'))
+      if (sourceDraft !== undefined && sourceDraft.prompt.includes('主对话会话')) {
+        pass('旁问来源说明写入草稿（含来源会话 id 与标题，供模型按需读取来源会话）')
+      } else {
+        fail(`没有把来源会话 id 写进旁问草稿：${JSON.stringify(stats.drafts)}`)
+      }
 
       // 回归项：旁问会话的左栏行要被藏起来（本地名单 + 一条按 data-row-key 定址的样式）。
       const hiddenStyle = styleElements.find((element) => element['data-purpose'] === 'aside-window-hidden-rows')

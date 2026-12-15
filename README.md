@@ -11,7 +11,7 @@ A plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
 - **Selection action** — "Ask aside" sits next to the built-in Quote action. It is registered through `conversation.chat.selection-actions`, the host's extension point for secondary actions in the floating selection pill, so it never competes for the pill's single owner.
 - **Header button** — the **Aside** button next to the session title opens an empty aside without a selection.
 - **A real conversation in the right Sidebar** — its own `asidechat` resource; page reloads, tab drags and pane splits keep pointing at the same session.
-- **Fresh context by design** — the aside does not inherit the main conversation. The selected text is carried over as a quote chip (the same quote element the main composer uses).
+- **Fresh context by design** — the aside does not inherit the main conversation. The selected text is carried over as a quote chip (the same quote element the main composer uses), and a `[旁问来源]` line names the source session (`id` + title) so the model knows which conversation it came from and can read that session's log when a question needs it.
 - **Temporary by design** — the aside's left-sidebar row is hidden while it is open, and closing the tab archives the session (stopping a running turn). Archived asides are not hidden: switch the Sidebar view options to **All conversations (show archived)** and use **Unarchive** to bring one back as a normal conversation.
 - **Bilingual UI** — zh/en, following the active DSH locale.
 
@@ -62,7 +62,7 @@ npm run build      # src/ → lib/
 npm test           # offline smoke test against lib/client.js
 ```
 
-`lib/` is committed so the plugin can be installed straight from a checkout. After changing `src/`, rebuild and let DSH reload the plugin: in development press `F12` and run `location.reload()`; packaged builds need a restart. The browser console then prints `[aside-window] client plugin active v1.2.2`.
+`lib/` is committed so the plugin can be installed straight from a checkout. After changing `src/`, rebuild and let DSH reload the plugin: in development press `F12` and run `location.reload()`; packaged builds need a restart. The browser console then prints `[aside-window] client plugin active v1.3.0`.
 
 ## License
 
