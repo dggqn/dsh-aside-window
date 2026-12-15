@@ -57,14 +57,29 @@ export interface SessionReference {
   release(): void
 }
 
-/** 会话作用域里的 conversation 服务：本插件只用它初始化草稿（ConversationService 的子集）。 */
+/** 会话输入门面（SessionInput 的子集）：本插件只用它插入原子引用块。 */
+export interface SessionInput {
+  /**
+   * 插入一个原子引用：composer 里渲染成与主对话「引用文本」同款的引用块，
+   * 发送时消息体里是 Markdown blockquote。
+   * @returns 是否被编辑器接受（会话或编辑器未就绪时为 false）。
+   */
+  insertQuote(text: string): boolean
+}
+
+/** conversation.input 面（SessionInputResolver 的子集）。 */
+export interface ConversationInputResolver {
+  /** 取某个会话作用域上下文的输入门面；会话必须已被 retain。 */
+  for(actx: SessionBinding['ctx']): SessionInput
+  requestDraftInitialization(
+    binding: SessionBinding,
+    options: { prompt: string; whenDraftExists?: 'replace' | 'append' | 'keep' },
+  ): string
+}
+
+/** 会话作用域里的 conversation 服务（ConversationService 的子集）。 */
 export interface ConversationScope {
-  readonly input: {
-    requestDraftInitialization(
-      binding: SessionBinding,
-      options: { prompt: string; whenDraftExists: 'append' },
-    ): string
-  }
+  readonly input: ConversationInputResolver
 }
 
 /** 取会话时的选项（SessionRetainOptions 的子集）。 */

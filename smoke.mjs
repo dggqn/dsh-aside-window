@@ -27,7 +27,7 @@ const ReactStub = {
 const registrations = []
 const effects = []
 const dictionaries = {}
-const stats = { created: [], retained: [], retainOptions: [], released: [], drafts: [], openedResources: [], archived: [] }
+const stats = { created: [], retained: [], retainOptions: [], released: [], drafts: [], quoteNodes: [], openedResources: [], archived: [] }
 
 /* ---------- 浏览器桩：样式表、本地存储 ---------- */
 const styleElements = []
@@ -51,6 +51,14 @@ function makeCtx() {
   const sessionId = 'session-1'
   const conversations = {
     input: {
+      for(_actx) {
+        return {
+          insertQuote(text) {
+            stats.quoteNodes.push(text)
+            return true
+          },
+        }
+      },
       requestDraftInitialization(_binding, options) {
         stats.drafts.push(options)
         return 'applied'
@@ -256,9 +264,9 @@ if (moduleExports !== undefined) {
       } else {
         fail(`取会话时缺少 conversation facet：${JSON.stringify(retainOptions)}`)
       }
-      const draft = stats.drafts[0]
-      if (typeof draft?.prompt === 'string' && draft.prompt.startsWith('> ')) pass(`引用块写入草稿：${JSON.stringify(draft.prompt)}`)
-      else fail(`草稿内容不是引用块：${JSON.stringify(draft)}`)
+      const quoted = stats.quoteNodes[0]
+      if (quoted === '选中的一段文字') pass(`选中的文字以引用节点写入旁问草稿（insertQuote）：${JSON.stringify(quoted)}`)
+      else fail(`没有用 insertQuote 写入引用节点：${JSON.stringify(stats.quoteNodes)}`)
 
       // 回归项：旁问会话的左栏行要被藏起来（本地名单 + 一条按 data-row-key 定址的样式）。
       const hiddenStyle = styleElements.find((element) => element['data-purpose'] === 'aside-window-hidden-rows')

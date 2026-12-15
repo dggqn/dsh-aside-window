@@ -407,7 +407,7 @@ window.__ModuleLoader__.load({
         ensureStyle('aside-window-tab', TAB_CSS)
         // 一行启动痕迹：排查“按钮没出现”时，Console 里能立刻区分“没激活”和“激活了但没挂上”；
         // 版本号用于确认页面跑的是不是刚改过的那份客户端脚本。
-        console.info('[aside-window] client plugin active v1.2.0')
+        console.info('[aside-window] client plugin active v1.2.1')
 
         /**
          * 旁问会话在左栏的隐藏名单与承载它的样式表。
@@ -589,7 +589,13 @@ window.__ModuleLoader__.load({
           },
         }), 'aside-window: tab type')
 
-        /** 把选中文本作为引用块写进旁问会话的草稿；编辑器未就绪时短暂重试。 */
+        /**
+         * 把选中文本作为「引用块」写进旁问会话的草稿。
+         *
+         * 走宿主的 `insertQuote`，和主对话里点「引用文本」得到的是同一种原子引用节点
+         * （composer 里渲染成同一个引用样式），而不是把 `> ...` 当普通 Markdown 文本塞进去。
+         * 编辑器或会话还没就绪时短暂重试。
+         */
         const carrySelection = (reference: SessionReference, text: string | undefined): void => {
           if (typeof text !== 'string' || text.trim() === '') return
           let attempts = 0
@@ -602,6 +608,12 @@ window.__ModuleLoader__.load({
             try {
               const scoped = reference.binding.ctx.get('conversation') as ConversationScope | undefined
               if (scoped === undefined) { schedule(); return }
+              const input = scoped.input.for(reference.binding.ctx)
+              if (typeof input.insertQuote === 'function') {
+                if (!input.insertQuote(text)) schedule()
+                return
+              }
+              // 兜底：宿主没有 insertQuote 时退回 Markdown 引用文本。
               const result = scoped.input.requestDraftInitialization(reference.binding, {
                 prompt: asQuote(text),
                 whenDraftExists: 'append',
