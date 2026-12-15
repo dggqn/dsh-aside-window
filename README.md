@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/dggqn/dsh-aside-window/actions/workflows/ci.yml/badge.svg)](https://github.com/dggqn/dsh-aside-window/actions/workflows/ci.yml)
 
-Ask a side question without polluting the main conversation: select text in a chat, click **Ask aside**, and a temporary conversation opens in the right Sidebar. It never shows up in the left session list, and closing its tab archives it.
+Ask a side question without polluting the main conversation: select text in a chat, click **Ask aside**, and a temporary conversation opens in the right Sidebar. It never shows up in the left session list, and closing its tab archives it (the archived conversation stays reachable from **All conversations (show archived)** in the Sidebar view options).
 
 A plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) 0.3.x.
 
@@ -12,7 +12,7 @@ A plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
 - **Header button** — the **Aside** button next to the session title opens an empty aside without a selection.
 - **A real conversation in the right Sidebar** — its own `asidechat` resource; page reloads, tab drags and pane splits keep pointing at the same session.
 - **Fresh context by design** — the aside does not inherit the main conversation. The selected text is carried over as a quote chip (the same quote element the main composer uses).
-- **Temporary by design** — the aside's left-sidebar row is hidden, and closing the tab archives the session (stopping a running turn).
+- **Temporary by design** — the aside's left-sidebar row is hidden while it is open, and closing the tab archives the session (stopping a running turn). Archived asides are not hidden: switch the Sidebar view options to **All conversations (show archived)** and use **Unarchive** to bring one back as a normal conversation.
 - **Bilingual UI** — zh/en, following the active DSH locale.
 
 ## Install
@@ -32,7 +32,7 @@ For local development, link this checkout into a profile as a bundle (`link:<abs
 1. Select text in any conversation — the floating pill shows **Quote text** and **Ask aside**.
 2. Click **Ask aside** — an "Aside" tab opens in the right Sidebar with the selection quoted in the composer.
 3. Ask anything. The aside runs independently of the main conversation; `Ctrl+\` splits the right Sidebar if you want both visible.
-4. Close the tab — the temporary session is archived and leaves the Sidebar.
+4. Close the tab — the temporary session is archived and leaves the Sidebar. To keep it, switch the Sidebar view options (sliders icon) to **All conversations (show archived)** and unarchive it.
 
 The header button opens an empty aside when you do not need to carry text over.
 
@@ -49,7 +49,7 @@ The header button opens an empty aside when you do not need to carry text over.
 
 ## Limitations
 
-- DSH has no "hidden session" concept. The plugin remembers aside session ids in `localStorage` (`dsh.aside-window.hidden.v1`) and hides their Sidebar rows with a generated style rule on `[data-row-key="session:<id>"]`. Sidebar **search** renders a different row type, so it is not hidden — a finished aside can still match a title search.
+- DSH has no "hidden session" concept. While an aside is open, the plugin remembers its id in `localStorage` (`dsh.aside-window.hidden.v1`) and hides its Sidebar row with a generated style rule on `[data-row-key="session:<id>"]`; closing the tab removes the id again. Sidebar **search** renders a different row type, so an open aside can still match a title search.
 - Closing a tab archives the session; it does not delete the log. DSH currently exposes no session-deletion API.
 - The aside deliberately shares no context with the main conversation. To have it analyse part of the main thread, select that part first and send it as a quote.
 
@@ -62,7 +62,7 @@ npm run build      # src/ → lib/
 npm test           # offline smoke test against lib/client.js
 ```
 
-`lib/` is committed so the plugin can be installed straight from a checkout. After changing `src/`, rebuild and let DSH reload the plugin: in development press `F12` and run `location.reload()`; packaged builds need a restart. The browser console then prints `[aside-window] client plugin active v1.2.1`.
+`lib/` is committed so the plugin can be installed straight from a checkout. After changing `src/`, rebuild and let DSH reload the plugin: in development press `F12` and run `location.reload()`; packaged builds need a restart. The browser console then prints `[aside-window] client plugin active v1.2.2`.
 
 ## License
 

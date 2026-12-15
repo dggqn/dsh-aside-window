@@ -117,7 +117,10 @@ function makeCtx() {
       },
     },
     workspaces: {
-      list: { getSnapshot: () => ({ items: [{ workspaceId: 'ws-1', sessionIds: [] }] }), subscribe: () => () => {} },
+      list: {
+        getSnapshot: () => ({ items: [{ workspaceId: 'ws-1', sessionIds: [] }], archivedSessionIds: [] }),
+        subscribe: () => () => {},
+      },
     },
     locale: {
       register(namespace, locale, dict) {
@@ -300,6 +303,15 @@ if (moduleExports !== undefined) {
         pass('关闭 tab 时归档了旁问会话（并停掉活动）')
       } else {
         fail(`关闭 tab 没有归档会话：${JSON.stringify(stats.archived)}`)
+      }
+      const hiddenAfterClose = JSON.parse(localStorageStub.getItem('dsh.aside-window.hidden.v1') ?? '[]')
+      if (!hiddenAfterClose.includes('session-1')) pass('关闭 tab 后把旁问移出了隐藏名单（归档视图里可以找回）')
+      else fail(`关闭 tab 后旁问仍在隐藏名单里：${JSON.stringify(hiddenAfterClose)}`)
+      const styleAfterClose = styleElements.find((element) => element['data-purpose'] === 'aside-window-hidden-rows')
+      if (styleAfterClose !== undefined && !styleAfterClose.textContent.includes('[data-row-key="session:session-1"]')) {
+        pass('关闭 tab 后隐藏规则也已移除')
+      } else {
+        fail(`关闭 tab 后隐藏规则还在：${JSON.stringify(styleAfterClose?.textContent)}`)
       }
     } catch (error) {
       fail(`资源流抛出：${error.message}`)
